@@ -1,0 +1,171 @@
+Let's do a dry run of the `generate_playlist_knapsack` function with a very simple example.
+
+### 1. The Setup (Our Example Data)
+
+Let's say we have **3 songs** to choose from and our `max_duration_min = 1.0` (one minute).
+
+Here is our `df`:
+
+| index | track | duration_min | score |
+| :--- | :--- | :--- | :--- |
+| 0 | Song A | 0.5 | 6 |
+| 1 | Song B | 0.7 | 8 |
+| 2 | Song C | 0.4 | 5 |
+
+**Goal:** Get the highest total `score` in our 1.0-minute playlist.
+*(By looking at it, we can see the best combo is **Song A + Song C**: duration = 0.5 + 0.4 = 0.9, score = 6 + 5 = 11).*
+
+Let's see how the DP algorithm figures this out.
+
+---
+
+### 2. Scaling (The Integer Trick)
+
+The DP algorithm needs integers. The code multiplies all durations by 10.
+
+* `max_duration_min` (1.0) ➔ `W = 10` (Our knapsack capacity is 10)
+* **Songs:**
+    * Song A: `wt[0] = 5`, `val[0] = 6`
+    * Song B: `wt[1] = 7`, `val[1] = 8`
+    * Song C: `wt[2] = 4`, `val[2] = 5`
+* `n = 3`
+
+---
+
+### 3. Initialize the DP Table
+
+The code creates a table with `n + 1 = 4` rows and `W + 1 = 11` columns, all filled with zeros.
+
+* **Rows (i):** Represent "considering only the songs up to this row."
+    * Row 0: {No songs}
+    * Row 1: {Song A}
+    * Row 2: {Song A, Song B}
+    * Row 3: {Song A, Song B, Song C}
+* **Columns (w):** Represent "a time limit of..." (e.g., column `w=10` is our 1.0-minute limit).
+
+Here is our empty table `dp[i, w]`:
+
+| (i) \ (w) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **0: { }** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **1: {A}** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **2: {B}** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **3: {C}** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+---
+
+### 4. Filling the Table
+
+The code now fills every cell, making a decision at each step.
+
+#### **Row 1: Considering Song A (`wt=5`, `val=6`)**
+It asks: "What's the best score for time `w`, using *only* Song A?"
+* `w = 0` to `4`: Song A can't fit (`5 > w`). Copy from the row above. (All 0s)
+* `w = 5`: Song A *can* fit.
+    * Choice 1 (Skip A): `dp[0, 5]` = 0
+    * Choice 2 (Take A): `6 + dp[0, 5-5]` = `6 + dp[0, 0]` = 6
+    * `max(0, 6) = 6`. We put **6** in the table.
+* `w = 6` to `10`: Same logic. The best we can do is take Song A. Score = 6.
+
+**Table after Row 1:**
+| (i) \ (w) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **0: { }** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **1: {A}** | 0 | 0 | 0 | 0 | 0 | **6** | **6** | **6** | **6** | **6** | **6** |
+| **2: {B}** | ... | | | | | | | | | | |
+| **3: {C}** | ... | | | | | | | | | | |
+
+---
+#### **Row 2: Considering Song B (`wt=7`, `val=8`)**
+It asks: "What's the best score for time `w`, using *only* A or B?"
+* `w = 0` to `6`: Song B can't fit (`7 > w`). Copy from the row above (Row 1).
+* `w = 7`: Song B *can* fit.
+    * Choice 1 (Skip B): `dp[1, 7]` (best score *without* B) = 6
+    * Choice 2 (Take B): `8 + dp[1, 7-7]` = `8 + dp[1, 0]` = 8
+    * `max(6, 8) = 8`. We put **8** in the table.
+* `w = 10`: Song B *can* fit.
+    * Choice 1 (Skip B): `dp[1, 10]` = 6
+    * Choice 2 (Take B): `8 + dp[1, 10-7]` = `8 + dp[1, 3]` = 8 + 0 = 8
+    * `max(6, 8) = 8`. We put **8** in the table.
+
+**Table after Row 2:**
+| (i) \ (w) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **0: { }** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **1: {A}** | 0 | 0 | 0 | 0 | 0 | 6 | 6 | 6 | 6 | 6 | 6 |
+| **2: {B}** | 0 | 0 | 0 | 0 | 0 | 6 | 6 | **8** | **8** | **8** | **8** |
+| **3: {C}** | ... | | | | | | | | | | |
+
+---
+#### **Row 3: Considering Song C (`wt=4`, `val=5`)**
+It asks: "What's the best score for time `w`, using A, B, or C?"
+* `w = 0` to `3`: Song C can't fit. Copy from row above. (All 0s)
+* `w = 5`: Song C *can* fit.
+    * Choice 1 (Skip C): `dp[2, 5]` = 6 (This is from taking Song A)
+    * Choice 2 (Take C): `5 + dp[2, 5-4]` = `5 + dp[2, 1]` = 5 + 0 = 5
+    * `max(6, 5) = 6`. Best to skip C and keep Song A.
+* `w = 7`: Song C *can* fit.
+    * Choice 1 (Skip C): `dp[2, 7]` = 8 (This is from taking Song B)
+    * Choice 2 (Take C): `5 + dp[2, 7-4]` = `5 + dp[2, 3]` = 5 + 0 = 5
+    * `max(8, 5) = 8`. Best to skip C and keep Song B.
+* **`w = 9`: (The key cell!)** Song C *can* fit.
+    * Choice 1 (Skip C): `dp[2, 9]` = 8 (This is from taking Song B)
+    * Choice 2 (Take C): `5 + dp[2, 9-4]` = `5 + dp[2, 5]` = 5 + 6 = 11
+    * `dp[2, 5]` is 6... where did that come from? From Row 1: taking Song A.
+    * So, Choice 2 means "Take Song C (value 5) + Take Song A (value 6)" = **11**.
+    * `max(8, 11) = 11`. We put **11** in the table!
+* `w = 10`: Same logic.
+    * Choice 1 (Skip C): `dp[2, 10]` = 8 (Take Song B)
+    * Choice 2 (Take C): `5 + dp[2, 10-4]` = `5 + dp[2, 6]` = 5 + 6 = 11
+    * `max(8, 11) = 11`. We put **11**.
+
+---
+
+### 5. The Final Table
+
+This is the completed "answer key". The bottom-right cell `dp[3, 10]` shows the max score for 3 songs and 10 units of time is **11**.
+
+| (i) \ (w) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **0: { }** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **1: {A}** | 0 | 0 | 0 | 0 | 0 | 6 | 6 | 6 | 6 | 6 | 6 |
+| **2: {B}** | 0 | 0 | 0 | 0 | 0 | 6 | 6 | 8 | 8 | 8 | 8 |
+| **3: {C}** | 0 | 0 | 0 | 0 | 5 | 6 | 6 | 8 | 8 | **11** | **11** |
+
+---
+
+### 6. Backtracking (Finding the Songs)
+
+Now the code finds *which songs* gave us the score of 11. It works backward from the `dp[3, 10]` cell.
+
+* `selected_indices = []`
+* Start at `i = 3`, `w = 10`.
+
+**1. Check Song C (`i=3`):**
+* Is `dp[3, 10]` (11) different from `dp[2, 10]` (8)?
+* **Yes.** `11 != 8`.
+* This means Song C (index 2) **was selected**.
+* Add it to the list: `selected_indices = [2]`
+* Subtract its weight: `w = 10 - wt[2]` ➔ `w = 10 - 4 = 6`
+* Move up to `i=2`, `w=6`.
+
+**2. Check Song B (`i=2`):**
+* Is `dp[2, 6]` (6) different from `dp[1, 6]` (6)?
+* **No.** `6 == 6`.
+* This means Song B **was not selected**.
+* Just move up: `i=1`, `w=6`.
+
+**3. Check Song A (`i=1`):**
+* Is `dp[1, 6]` (6) different from `dp[0, 6]` (0)?
+* **Yes.** `6 != 0`.
+* This means Song A (index 0) **was selected**.
+* Add it to the list: `selected_indices = [2, 0]`
+* Subtract its weight: `w = 6 - wt[0]` ➔ `w = 6 - 5 = 1`
+* Move up to `i=0`. Loop ends.
+
+### 7. Final Result
+
+* `selected_indices = [2, 0]`
+* The function returns `df.iloc[[2, 0]]`, which is **Song C** and **Song A**.
+
+This matches our human intuition, but the algorithm found it systematically!
